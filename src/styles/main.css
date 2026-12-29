@@ -1049,6 +1049,10 @@ body {
   transition: background 0.2s, color 0.2s;
 }
 
+.btn-secondary + .btn-secondary {
+  margin-top: var(--spacing-md);
+}
+
 .btn-secondary:hover {
   background: var(--color-primary);
   color: white;

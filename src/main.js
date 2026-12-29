@@ -4,8 +4,9 @@
 
 import './styles/main.css';
 import JsBarcode from 'jsbarcode';
-import { addCard, getAllCards, getCard, updateCard, toggleFavorite, deleteCard } from './services/db.js';
+import { addCard, addCards, getAllCards, getCard, updateCard, toggleFavorite, deleteCard } from './services/db.js';
 import { SCANFORMATEN, tekenPogingen } from './services/barcode.js';
+import { createBackup, backupFileName, parseBackup, newCards } from './services/backup.js';
 import { detectStore } from './data/stores.js';
 import { version as APP_VERSION } from '../package.json';
 
@@ -55,6 +56,12 @@ const closeSettingsBtn = document.getElementById('close-settings-btn');
 const appVersionEl = document.getElementById('app-version');
 const checkUpdateBtn = document.getElementById('check-update-btn');
 const updateStatusEl = document.getElementById('update-status');
+
+// Reservekopie elementen
+const exportBtn = document.getElementById('export-btn');
+const importBtn = document.getElementById('import-btn');
+const importFile = document.getElementById('import-file');
+const backupStatus = document.getElementById('backup-status');
 
 // Update banner elementen
 const updateBanner = document.getElementById('update-banner');
@@ -145,6 +152,11 @@ document.addEventListener('DOMContentLoaded', () => {
   settingsBtn?.addEventListener('click', openSettings);
   closeSettingsBtn?.addEventListener('click', closeSettings);
   checkUpdateBtn?.addEventListener('click', checkForUpdates);
+
+  // Reservekopie
+  exportBtn.addEventListener('click', exportCards);
+  importBtn.addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', importCards);
 
   // Update banner
   updateBtn?.addEventListener('click', applyUpdate);
@@ -701,6 +713,7 @@ function hexToRgb(hex) {
  * Open instellingen scherm
  */
 function openSettings() {
+  backupStatus.textContent = '';
   settingsScreen.classList.remove('hidden');
 }
 
@@ -709,6 +722,92 @@ function openSettings() {
  */
 function closeSettings() {
   settingsScreen.classList.add('hidden');
+}
+
+/**
+ * Bewaar alle pasjes in een bestand
+ */
+async function exportCards() {
+  try {
+    const cards = await getAllCards();
+    if (cards.length === 0) {
+      backupStatus.textContent = 'Er zijn nog geen pasjes om te bewaren.';
+      return;
+    }
+
+    const file = new File([createBackup(cards)], backupFileName(), { type: 'application/json' });
+    const result = await saveFile(file);
+    backupStatus.textContent = {
+      shared: `Reservekopie gedeeld (${countCards(cards.length)}).`,
+      downloaded: `Reservekopie met ${countCards(cards.length)} staat bij je downloads.`,
+      cancelled: 'Geen reservekopie gemaakt.'
+    }[result];
+  } catch (error) {
+    console.error('Reservekopie maken mislukt:', error);
+    backupStatus.textContent = 'De reservekopie maken is niet gelukt.';
+  }
+}
+
+/**
+ * Geef een bestand aan het deelmenu, of download het als dat niet kan.
+ * Op de iPhone werkt delen beter: een geïnstalleerde app heeft daar geen downloadlijst.
+ */
+async function saveFile(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    } catch (error) {
+      if (error.name === 'AbortError') return 'cancelled';
+      console.warn('Purrse: delen lukt niet, download in plaats daarvan:', error);
+    }
+  }
+
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60 * 1000);
+  return 'downloaded';
+}
+
+/**
+ * Zet pasjes uit een reservekopie terug, zonder bestaande te wijzigen
+ */
+async function importCards() {
+  const [file] = importFile.files;
+  if (!file) return;
+
+  let backup;
+  try {
+    backup = parseBackup(await file.text());
+  } catch (error) {
+    backupStatus.textContent = error.message;
+    return;
+  } finally {
+    importFile.value = ''; // Zodat hetzelfde bestand nog eens gekozen kan worden
+  }
+
+  try {
+    const additions = newCards(backup.cards, await getAllCards());
+    await addCards(additions);
+    await loadCards();
+    if (additions.length > 0) protectStorage();
+
+    const known = backup.cards.length - additions.length;
+    backupStatus.textContent = [
+      `${countCards(additions.length)} toegevoegd.`,
+      known > 0 && `${countCards(known)} had je al.`,
+      backup.invalid > 0 && `${countCards(backup.invalid)} overgeslagen: gegevens onvolledig.`
+    ].filter(Boolean).join(' ');
+  } catch (error) {
+    console.error('Reservekopie terugzetten mislukt:', error);
+    backupStatus.textContent = 'Terugzetten is niet gelukt. Er is niets gewijzigd.';
+  }
+}
+
+function countCards(number) {
+  return number === 1 ? '1 pasje' : `${number} pasjes`;
 }
 
 /**
