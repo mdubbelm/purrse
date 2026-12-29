@@ -25,6 +25,8 @@ const addBtn = document.getElementById('add-btn');
 const addFormScreen = document.getElementById('add-form-screen');
 const closeFormBtn = document.getElementById('close-form-btn');
 const addCardForm = document.getElementById('add-card-form');
+const formTitle = document.getElementById('form-title');
+const formSubmitBtn = document.getElementById('form-submit-btn');
 const headerCat = document.getElementById('header-cat');
 const cardsList = document.getElementById('cards-list');
 const searchBox = document.getElementById('search-box');
@@ -41,6 +43,7 @@ const barcodeCardName = document.getElementById('barcode-card-name');
 const barcodeNumber = document.getElementById('barcode-number');
 const barcodeError = document.getElementById('barcode-error');
 const favoriteCardBtn = document.getElementById('favorite-card-btn');
+const editCardBtn = document.getElementById('edit-card-btn');
 const deleteCardBtn = document.getElementById('delete-card-btn');
 
 // Scanner elementen
@@ -94,6 +97,9 @@ let swRegistration = null;
 let currentCardId = null;
 let currentCardFavorite = false;
 
+// Pasje dat in het formulier bewerkt wordt, of null bij een nieuw pasje
+let editingCard = null;
+
 // App starten
 document.addEventListener('DOMContentLoaded', () => {
   headerCat.append(document.querySelector('.cat-icon').cloneNode(true));
@@ -131,6 +137,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Favoriet toggle op barcode scherm
   favoriteCardBtn.addEventListener('click', handleToggleFavorite);
+
+  // Pasje bewerken
+  editCardBtn.addEventListener('click', handleEditCard);
 
   // Pasje verwijderen
   deleteCardBtn.addEventListener('click', handleDeleteCard);
@@ -250,6 +259,8 @@ function protectStorage() {
  * Open het formulier scherm
  */
 function openForm() {
+  formTitle.textContent = editingCard ? 'Pasje bewerken' : 'Nieuw pasje';
+  formSubmitBtn.textContent = editingCard ? 'Opslaan' : 'Pasje toevoegen';
   addFormScreen.classList.remove('hidden');
   // Kleine delay voor focus zodat het werkt na screen transitie
   setTimeout(() => {
@@ -266,6 +277,27 @@ function closeForm() {
   lastScan = null;
   // Reset custom color swatch
   colorCustomSwatch.style.setProperty('--custom-color', '');
+
+  // Bewerken begon op het pasje, dus daar ook weer terug
+  const card = editingCard;
+  editingCard = null;
+  if (card) showBarcode(card);
+}
+
+/**
+ * Bewerk het pasje dat in beeld is
+ */
+async function handleEditCard() {
+  const id = currentCardId;
+  const card = await getCard(id);
+  if (!card || currentCardId !== id) return; // Intussen al teruggegaan
+
+  closeBarcode();
+  editingCard = card;
+  cardNameInput.value = card.name;
+  cardBarcodeInput.value = card.barcode;
+  selectColor(card.color);
+  openForm();
 }
 
 /**
@@ -308,7 +340,13 @@ async function handleSubmit(e) {
   }
 
   try {
-    await addCard(cardData);
+    if (editingCard) {
+      // Een ander nummer zonder scan: de oude soort streepjescode geldt niet meer
+      const scanFormat = cardData.barcode === editingCard.barcode ? editingCard.scanFormat : null;
+      editingCard = await updateCard({ ...editingCard, scanFormat, ...cardData });
+    } else {
+      await addCard(cardData);
+    }
     closeForm();
     loadCards();
     protectStorage();
@@ -710,6 +748,7 @@ function handleBarcodeInput(e) {
  * Vul naam en kleur in als het nummer bij een bekende winkel hoort
  */
 function recognizeStore(barcode) {
+  if (editingCard) return; // Eigen naam en kleur niet overschrijven
   if (barcode.length < 5) return;
 
   const store = detectStore(barcode);
@@ -721,6 +760,22 @@ function recognizeStore(barcode) {
 
     // Selecteer kleur die het dichtst bij de winkelkleur ligt
     selectClosestColor(store.color);
+  }
+}
+
+/**
+ * Selecteer precies deze kleur, als eigen kleur wanneer die er niet tussen staat
+ */
+function selectColor(color) {
+  const option = [...document.querySelectorAll('input[name="color"]')]
+    .find(input => input.value.toLowerCase() === color.toLowerCase());
+
+  if (option) {
+    option.checked = true;
+  } else {
+    colorCustomRadio.checked = true;
+    colorPicker.value = color;
+    colorCustomSwatch.style.setProperty('--custom-color', color);
   }
 }
 
@@ -744,9 +799,7 @@ function selectClosestColor(targetColor) {
 
   // Als geen goede match (afstand > 100), gebruik custom kleur
   if (bestDistance > 100) {
-    colorCustomRadio.checked = true;
-    colorPicker.value = targetColor;
-    colorCustomSwatch.style.setProperty('--custom-color', targetColor);
+    selectColor(targetColor);
   } else if (bestMatch) {
     bestMatch.checked = true;
   }

@@ -126,4 +126,12 @@ Het kattenintro stond op de iPhone stil bij opnieuw afspelen. iOS-Safari maakt a
 
 ---
 
+## Versie 1.5.0 - Dinsdag 29 december 2026
+
+### Pasje bewerken
+
+Het potlood onder de streepjescode opent het formulier met de gegevens van het pasje. Naam, nummer en kleur zijn aan te passen, en opnieuw scannen kan ook. Na opslaan of teruggaan staat de streepjescode weer in beeld. Winkelherkenning staat bij bewerken uit, zodat een eigen naam en kleur blijven staan.
+
+---
+
 *Wordt vervolgd...*
