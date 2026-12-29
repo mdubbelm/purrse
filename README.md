@@ -10,7 +10,8 @@ Een digitale portemonnee voor loyaltypasjes. Geen plastic meer, alle pasjes scan
 - Je pasjes staan meteen in beeld bij het openen, klaar voor de kassa
 - Reservekopie maken en terugzetten via Instellingen
 - Werkt volledig offline na de eerste keer openen
-- Poezenthema, met een kattenintro bij de eerste start (en via Instellingen)
+- Overzicht in de kleuren van je pasjes, met favorieten bovenaan en zoeken vanaf 8 pasjes
+- Poezenthema: een kat die spint bij het openen, en een kattenintro bij de eerste start (en via Instellingen)
 
 ## Installatie
 

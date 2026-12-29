@@ -7,22 +7,30 @@ import JsBarcode from 'jsbarcode';
 import { addCard, addCards, getAllCards, getCard, updateCard, toggleFavorite, deleteCard } from './services/db.js';
 import { SCANFORMATEN, tekenPogingen } from './services/barcode.js';
 import { createBackup, backupFileName, parseBackup, newCards } from './services/backup.js';
+import { hexToRgb, needsLightText } from './services/color.js';
 import { detectStore } from './data/stores.js';
 import { version as APP_VERSION } from '../package.json';
 
 // Hoe lang het kattenintro blijft staan (alleen zonder pasjes)
 const INTRO_MS = 2200;
 
+// Vanaf zoveel pasjes is zoeken sneller dan kijken
+const SEARCH_FROM = 8;
+
 // DOM elementen
 const splash = document.getElementById('splash');
-const skipSplashBtn = document.getElementById('skip-splash-btn');
 const playIntroBtn = document.getElementById('play-intro-btn');
 const main = document.getElementById('main');
 const addBtn = document.getElementById('add-btn');
 const addFormScreen = document.getElementById('add-form-screen');
 const closeFormBtn = document.getElementById('close-form-btn');
 const addCardForm = document.getElementById('add-card-form');
-const cardsContainer = document.getElementById('cards-container');
+const headerCat = document.getElementById('header-cat');
+const cardsList = document.getElementById('cards-list');
+const searchBox = document.getElementById('search-box');
+const searchInput = document.getElementById('search-input');
+const noResults = document.getElementById('no-results');
+const listStatus = document.getElementById('list-status');
 const emptyState = document.getElementById('empty-state');
 
 // Barcode scherm elementen
@@ -88,11 +96,12 @@ let currentCardFavorite = false;
 
 // App starten
 document.addEventListener('DOMContentLoaded', () => {
+  headerCat.append(document.querySelector('.cat-icon').cloneNode(true));
+  headerCat.addEventListener('click', () => playAnimations(headerCat));
   start();
 
   // Kattenintro: tik ergens om over te slaan
-  splash.addEventListener('click', hideIntro);
-  skipSplashBtn.addEventListener('click', hideIntro);
+  splash.addEventListener('click', closeIntro);
   playIntroBtn.addEventListener('click', () => {
     closeSettings();
     showIntro();
@@ -100,6 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Event listeners
   addBtn.addEventListener('click', openForm);
+  document.getElementById('empty-add-btn').addEventListener('click', openForm);
+  document.getElementById('empty-import-btn').addEventListener('click', openSettings);
+  searchInput.addEventListener('input', filterCards);
   closeFormBtn.addEventListener('click', closeForm);
   addCardForm.addEventListener('submit', handleSubmit);
 
@@ -127,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!splash.classList.contains('hidden')) {
-        hideIntro();
+        closeIntro();
       } else if (!scannerScreen.classList.contains('hidden')) {
         closeScanner();
       } else if (!settingsScreen.classList.contains('hidden')) {
@@ -182,8 +194,20 @@ async function start() {
   if (cards.length === 0) {
     showIntro();
   } else {
+    playAnimations(headerCat);
     protectStorage();
   }
+}
+
+/**
+ * Speel de animaties binnen een element (opnieuw) af.
+ * iOS-Safari start ze niet als het element in dezelfde stap zichtbaar wordt.
+ * Daarom eerst laten opmaken en pas dan de klasse met de animaties zetten.
+ */
+function playAnimations(element) {
+  element.classList.remove('playing');
+  element.getBoundingClientRect();
+  element.classList.add('playing');
 }
 
 /**
@@ -191,19 +215,28 @@ async function start() {
  */
 function showIntro() {
   splash.classList.remove('hidden', 'leaving');
+  playAnimations(splash);
   main.inert = true;
   clearTimeout(introTimer);
-  introTimer = setTimeout(hideIntro, INTRO_MS);
+  introTimer = setTimeout(fadeIntro, INTRO_MS);
 }
 
 /**
- * Sluit het kattenintro
+ * Laat het kattenintro rustig uitfaden als het klaar is
  */
-function hideIntro() {
+function fadeIntro() {
+  splash.classList.add('leaving');
+  introTimer = setTimeout(closeIntro, 250);
+}
+
+/**
+ * Ga direct naar de pasjes, zonder overgang
+ */
+function closeIntro() {
   clearTimeout(introTimer);
   main.inert = false;
-  splash.classList.add('leaving');
-  introTimer = setTimeout(() => splash.classList.add('hidden'), 250);
+  splash.classList.add('hidden');
+  splash.classList.remove('playing');
 }
 
 /**
@@ -293,26 +326,7 @@ async function handleSubmit(e) {
 async function loadCards() {
   try {
     const cards = await getAllCards();
-
-    if (cards.length === 0) {
-      emptyState.classList.remove('hidden');
-      // Verwijder bestaande kaarten (behalve empty state)
-      const existingCards = cardsContainer.querySelectorAll('.card-item');
-      existingCards.forEach(card => card.remove());
-      return cards;
-    }
-
-    emptyState.classList.add('hidden');
-
-    // Verwijder bestaande kaarten
-    const existingCards = cardsContainer.querySelectorAll('.card-item');
-    existingCards.forEach(card => card.remove());
-
-    // Voeg kaarten toe
-    cards.forEach(card => {
-      const cardElement = createCardElement(card);
-      cardsContainer.appendChild(cardElement);
-    });
+    renderCards(cards);
     return cards;
   } catch (error) {
     console.error('Fout bij laden:', error);
@@ -322,41 +336,97 @@ async function loadCards() {
 }
 
 /**
- * Maak een kaart element
+ * Zet de pasjes in beeld: favorieten bovenaan, de rest op alfabet
  */
-function createCardElement(card) {
-  const div = document.createElement('div');
-  div.className = `card-item${card.favorite ? ' favorite' : ''}`;
-  div.dataset.id = card.id;
+function renderCards(cards) {
+  emptyState.classList.toggle('hidden', cards.length > 0);
 
-  // Eerste letter voor logo placeholder
-  const initial = card.name.charAt(0).toUpperCase();
+  const showSearch = cards.length >= SEARCH_FROM;
+  searchBox.classList.toggle('hidden', !showSearch);
+  if (!showSearch) searchInput.value = '';
 
-  div.innerHTML = `
+  // Alleen bij dezelfde naam is een stukje nummer nodig om ze uit elkaar te houden
+  const names = cards.map(card => card.name.toLowerCase());
+  const isDuplicate = card => names.filter(name => name === card.name.toLowerCase()).length > 1;
+
+  const favorites = cards.filter(card => card.favorite);
+  const others = cards.filter(card => !card.favorite);
+  const groups = [
+    { title: 'Favorieten', cards: favorites },
+    { title: favorites.length > 0 ? 'Andere pasjes' : 'Je pasjes', cards: others }
+  ].filter(group => group.cards.length > 0);
+
+  cardsList.replaceChildren(...groups.map(group => {
+    const section = document.createElement('section');
+    const heading = document.createElement('h2');
+    heading.className = 'cards-heading';
+    heading.textContent = group.title;
+
+    const list = document.createElement('ul');
+    list.className = 'cards-grid';
+    list.append(...group.cards.map(card => createCardElement(card, isDuplicate(card))));
+
+    section.append(heading, list);
+    return section;
+  }));
+
+  filterCards();
+}
+
+/**
+ * Toon alleen pasjes waarvan de naam bij de zoekterm past
+ */
+function filterCards() {
+  const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const query = normalize(searchInput.value.trim());
+  let matches = 0;
+
+  cardsList.querySelectorAll('section').forEach(section => {
+    let inSection = 0;
+    section.querySelectorAll('.card-item').forEach(item => {
+      const isMatch = normalize(item.querySelector('.card-name').textContent).includes(query);
+      item.classList.toggle('hidden', !isMatch);
+      if (isMatch) inSection++;
+    });
+    section.classList.toggle('hidden', inSection === 0);
+    matches += inSection;
+  });
+
+  noResults.classList.toggle('hidden', !query || matches > 0);
+}
+
+/**
+ * Maak een pasje voor het overzicht
+ */
+function createCardElement(card, showNumber) {
+  const item = document.createElement('li');
+  item.className = `card-item ${needsLightText(card.color) ? 'light-text' : 'dark-text'}`;
+  item.dataset.id = card.id;
+  item.style.backgroundColor = card.color;
+
+  item.innerHTML = `
     <button type="button" class="card-open">
-      <span class="card-logo" aria-hidden="true" style="background-color: ${card.color}20; color: ${card.color}">
-        ${escapeHtml(initial)}
-      </span>
-      <span class="card-info">
-        <span class="card-name">${escapeHtml(card.name)}</span>
-        <span class="card-barcode-preview">${escapeHtml(card.barcode)}</span>
-      </span>
+      <span class="card-name">${escapeHtml(card.name)}</span>
+      ${showNumber ? `<span class="card-number">nr. …${escapeHtml(card.barcode.slice(-4))}</span>` : ''}
     </button>
-    <button type="button" class="card-favorite" aria-label="${card.favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'}">
-      ${card.favorite ? '★' : '☆'}
+    <button type="button" class="card-favorite" aria-pressed="${card.favorite}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
     </button>
   `;
 
-  div.querySelector('.card-open').addEventListener('click', () => showBarcode(card));
+  item.querySelector('.card-open').addEventListener('click', () => showBarcode(card));
 
-  // Favoriet toggle
-  const favBtn = div.querySelector('.card-favorite');
-  favBtn.addEventListener('click', async () => {
+  const favoriteBtn = item.querySelector('.card-favorite');
+  favoriteBtn.setAttribute('aria-label', `${card.name} als favoriet`);
+  favoriteBtn.addEventListener('click', async () => {
     await toggleFavorite(card.id);
-    loadCards();
+    await loadCards();
+    // Het pasje is verplaatst: focus en melding gaan mee
+    cardsList.querySelector(`[data-id="${CSS.escape(card.id)}"] .card-favorite`)?.focus({ preventScroll: true });
+    listStatus.textContent = card.favorite ? `${card.name} is geen favoriet meer` : `${card.name} staat bij je favorieten`;
   });
 
-  return div;
+  return item;
 }
 
 /**
@@ -695,18 +765,6 @@ function colorDistance(color1, color2) {
     Math.pow(rgb1.g - rgb2.g, 2) +
     Math.pow(rgb1.b - rgb2.b, 2)
   );
-}
-
-/**
- * Converteer hex naar RGB
- */
-function hexToRgb(hex) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result ? {
-    r: parseInt(result[1], 16),
-    g: parseInt(result[2], 16),
-    b: parseInt(result[3], 16)
-  } : null;
 }
 
 /**

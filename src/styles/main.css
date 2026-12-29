@@ -87,6 +87,7 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 100;
+  cursor: pointer;
   transition: opacity 0.25s ease;
 }
 
@@ -112,8 +113,11 @@ body {
   position: relative;
   width: 120px;
   height: 120px;
-  animation: bounce 1s ease-in-out infinite;
   margin-top: 60px; /* Ruimte voor purrr teksten */
+}
+
+.playing .splash-cat {
+  animation: bounce 1s ease-in-out infinite;
 }
 
 .cat-icon {
@@ -136,10 +140,13 @@ body {
 .splash-subtitle-container {
   position: relative;
   margin-top: var(--spacing-md);
-  animation: stamp 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  animation-delay: 0.4s;
   opacity: 0;
   transform: scale(2.5) rotate(-5deg);
+}
+
+.playing .splash-subtitle-container {
+  animation: stamp 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  animation-delay: 0.4s;
 }
 
 .paw-print {
@@ -151,6 +158,9 @@ body {
   transform: translate(-50%, -50%);
   z-index: 0;
   opacity: 0;
+}
+
+.playing .paw-print {
   animation: paw-appear 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
   animation-delay: 0.4s;
 }
@@ -204,12 +214,15 @@ body {
 }
 
 /* Kat knipoog animatie */
-.cat-eyes {
+.playing .cat-eyes {
   animation: blink 2s ease-in-out infinite;
 }
 
 .cat-eyes-closed {
   opacity: 0;
+}
+
+.playing .cat-eyes-closed {
   animation: blink-closed 2s ease-in-out infinite;
 }
 
@@ -226,6 +239,9 @@ body {
 /* Snorharen wiebelen */
 .whiskers {
   transform-origin: center;
+}
+
+.playing .whiskers {
   animation: whisker-twitch 2s ease-in-out infinite;
 }
 
@@ -260,6 +276,9 @@ body {
 .purr-1 {
   left: 50%;
   top: 50%;
+}
+
+.playing .purr-1 {
   animation: purr-left 1.4s ease-in-out both;
   animation-delay: 0s;
 }
@@ -287,6 +306,9 @@ body {
 .purr-2 {
   left: 50%;
   top: 50%;
+}
+
+.playing .purr-2 {
   animation: purr-up 1.4s ease-in-out both;
   animation-delay: 0.3s;
 }
@@ -314,6 +336,9 @@ body {
 .purr-3 {
   left: 50%;
   top: 50%;
+}
+
+.playing .purr-3 {
   animation: purr-right 1.4s ease-in-out both;
   animation-delay: 0.6s;
 }
@@ -387,128 +412,251 @@ body {
   transition: transform 0.2s ease, background 0.2s ease;
 }
 
-.btn-add:hover {
-  background: var(--color-secondary);
-  transform: scale(1.05);
+@media (hover: hover) {
+  .btn-add:hover {
+    transform: scale(1.05);
+  }
 }
 
 .btn-add:active {
   transform: scale(0.95);
 }
 
+/* Kat in de kop: spint bij het openen, terwijl de pasjes al te gebruiken zijn */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.header-cat {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.header-cat.playing .cat-icon {
+  animation: bounce 0.9s ease-in-out 2;
+}
+
+/* Een keer, daarna rust: iets dat blijft bewegen leidt af */
+.header-cat.playing .cat-eyes,
+.header-cat.playing .cat-eyes-closed,
+.header-cat.playing .whiskers {
+  animation-iteration-count: 1;
+}
+
+.header-purr {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.playing .header-purr-1 {
+  animation: header-purr-left 1.6s ease-out 0.2s both;
+}
+
+.playing .header-purr-2 {
+  animation: header-purr-right 1.6s ease-out 0.7s both;
+}
+
+@keyframes header-purr-left {
+  0% { opacity: 0; transform: translate(-60%, 6px) scale(0.8); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-190%, -14px) scale(1.1); }
+}
+
+@keyframes header-purr-right {
+  0% { opacity: 0; transform: translate(-40%, 6px) scale(0.8); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(70%, -18px) scale(1.1); }
+}
+
 /* Cards container */
 .cards-container {
   flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   padding: var(--spacing-md);
-  overflow-y: auto;
+}
+
+.cards-heading {
+  margin: var(--spacing-sm) 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+  list-style: none;
+}
+
+/* Zoeken */
+.search-box {
+  margin-bottom: var(--spacing-md);
+}
+
+.search-box input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--spacing-md);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.no-results {
+  padding: var(--spacing-xl);
+  color: var(--color-text-light);
+  text-align: center;
 }
 
 /* Empty state */
 .empty-state {
+  max-width: 400px;
+  margin: 0 auto;
+  padding: var(--spacing-xl) var(--spacing-md);
   text-align: center;
-  padding: var(--spacing-xl);
-  color: var(--color-text-light);
+}
+
+.empty-state h2 {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 600;
 }
 
 .empty-hint {
-  font-size: 0.9rem;
-  margin-top: var(--spacing-sm);
+  margin: var(--spacing-sm) 0 var(--spacing-lg);
+  color: var(--color-text-light);
 }
 
-/* Card item */
+.empty-state .btn-secondary {
+  margin-top: var(--spacing-md);
+}
+
+/* Pasje: ziet eruit als de kaart zelf, in de eigen kleur */
 .card-item {
-  background: var(--color-surface);
+  --card-text: var(--color-text);
+  --card-paw: rgba(255, 255, 255, 0.25);
+  position: relative;
+  min-height: 108px;
+  overflow: hidden;
   border-radius: var(--radius-md);
-  padding-right: var(--spacing-md);
-  margin-bottom: var(--spacing-md);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  display: flex;
-  align-items: center;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  color: var(--card-text);
+  transition: transform 0.15s ease;
 }
 
-.card-item:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+.card-item.light-text {
+  --card-text: var(--color-surface);
+  --card-paw: rgba(0, 0, 0, 0.1);
 }
 
-/* Hele rij behalve de ster opent het pasje */
+.card-item.dark-text {
+  --card-text: #000000; /* Op elke lichtere kaartkleur leesbaar */
+}
+
+/* Pootafdruk als watermerk; altijd de kant op die het contrast van de naam vergroot */
+.card-item::before {
+  content: '';
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  width: 84px;
+  height: 84px;
+  background: var(--card-paw);
+  transform: rotate(-18deg);
+  -webkit-mask: url('../assets/paw.svg') center / contain no-repeat;
+  mask: url('../assets/paw.svg') center / contain no-repeat;
+}
+
+.card-item:active {
+  transform: scale(0.97);
+}
+
 .card-open {
-  flex: 1;
-  min-width: 0;
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: 108px;
+  padding: 44px 12px 12px;
   border: none;
   border-radius: var(--radius-md);
   background: none;
   color: inherit;
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.card-item.favorite {
-  border-left: 4px solid var(--color-primary);
-}
-
-.card-logo {
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-sm);
-  background: var(--color-background);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-}
-
-.card-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.card-name,
-.card-barcode-preview {
-  display: block;
+.card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-.card-name {
-  font-weight: 600;
-  font-size: 1rem;
-}
-
-.card-barcode-preview {
-  font-size: 0.8rem;
-  color: var(--color-text-light);
-  font-family: monospace;
+.card-number {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .card-favorite {
-  color: var(--color-primary);
-  font-size: 1.2rem;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
+  position: absolute;
+  top: 0;
+  right: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  transition: background 0.2s, transform 0.2s;
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 
-.card-favorite:hover {
-  background: var(--color-background);
+.card-favorite svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 
-.card-favorite:active {
-  transform: scale(0.95);
+.card-favorite[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+/* Focusrand binnen de kaart, in de tekstkleur: oranje valt weg op een oranje kaart */
+.card-open:focus-visible,
+.card-favorite:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -5px;
 }
 
 /* Screens (inline pagina's, geen modals) */
@@ -1079,20 +1227,35 @@ body {
   font-style: italic;
 }
 
-/* Minder beweging als de telefoon daarom vraagt */
+/* Minder beweging als de telefoon daarom vraagt: de kat knipoogt en spint nog,
+   maar beweegt niet. Wie het intro zelf afspeelt, krijgt het wel helemaal. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .header-cat.playing .cat-icon,
+  .header-cat.playing .whiskers {
+    animation: none;
+  }
+
+  .header-cat.playing .header-purr {
+    animation-name: header-purr-still;
+  }
+
+  .card-item,
+  .splash {
+    transition: none;
   }
 }
 
-/* Responsive */
-@media (min-width: 768px) {
-  .cards-container {
-    max-width: 600px;
-    margin: 0 auto;
-  }
+@keyframes header-purr-still {
+  0%, 100% { opacity: 0; transform: translate(-150%, -6px); }
+  40% { opacity: 1; transform: translate(-150%, -6px); }
+}
+
+/* Alleen voor hulptechnologie */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -108,4 +108,22 @@ De pasjes staan alleen in de browseropslag van één apparaat. Via Instellingen 
 
 ---
 
+## Versie 1.4.0 - Dinsdag 29 december 2026
+
+### De kat is terug
+
+Bij het openen spint en knipoogt de kat in de kop, terwijl de pasjes al te gebruiken zijn. Een tik op de kat laat haar opnieuw spinnen.
+
+Het kattenintro stond op de iPhone stil bij opnieuw afspelen. iOS-Safari maakt animaties niet aan als een element in dezelfde stap zichtbaar wordt. De animaties starten nu pas nadat het scherm is opgemaakt. Een tik op het intro gaat meteen naar de pasjes.
+
+### Overzicht vernieuwd, met UX-heuristieken als toets
+
+- **Herkennen in plaats van onthouden**: pasjes in twee kolommen, in hun eigen kleur, met de naam groot in beeld.
+- **Minimalistisch**: kaartnummers zijn weg, behalve de laatste cijfers bij twee pasjes met dezelfde naam.
+- **Efficiënt**: favorieten apart bovenaan, en een zoekveld vanaf 8 pasjes.
+- **Zichtbare status**: een ster geeft direct aan of iets favoriet is, ook voor een schermlezer.
+- **Hulp bij een leeg scherm**: knoppen om een pasje toe te voegen of een reservekopie terug te zetten.
+
+---
+
 *Wordt vervolgd...*
