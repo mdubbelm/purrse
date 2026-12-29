@@ -72,7 +72,7 @@
         </svg>
         <p class="splash-subtitle">Je pasjes, altijd bij de poot</p>
       </div>
-      <button type="button" id="skip-splash-btn" class="splash-skip">Overslaan</button>
+      <button type="button" id="skip-splash-btn" class="splash-skip">Naar je pasjes</button>
     </div>
 
     <!-- Hoofdapp: staat er meteen, zodat een pasje direct te tonen is -->
@@ -84,7 +84,14 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-        <h1>Purrse</h1>
+        <div class="brand">
+          <!-- main.js zet hier dezelfde kat neer als in het intro -->
+          <button type="button" id="header-cat" class="header-cat" aria-label="Laat de kat spinnen">
+            <span class="header-purr header-purr-1" aria-hidden="true">purrr</span>
+            <span class="header-purr header-purr-2" aria-hidden="true">purrr</span>
+          </button>
+          <h1>Purrse</h1>
+        </div>
         <button id="add-btn" class="btn-add" aria-label="Pasje toevoegen">+</button>
       </header>
 
@@ -96,13 +103,24 @@
       </div>
 
       <div id="cards-container" class="cards-container">
+        <div id="search-box" class="search-box hidden">
+          <label for="search-input" class="visually-hidden">Zoek een pasje</label>
+          <input type="search" id="search-input" placeholder="Zoek een pasje" autocomplete="off" enterkeyhint="search">
+        </div>
+
         <!-- Pasjes komen hier -->
+        <div id="cards-list"></div>
+        <p id="no-results" class="no-results hidden" role="status">Geen pasje gevonden</p>
+
         <div id="empty-state" class="empty-state hidden">
-          <p>Nog geen pasjes</p>
-          <p class="empty-hint">Tik op + om je eerste pasje toe te voegen</p>
+          <h2>Nog geen pasjes</h2>
+          <p class="empty-hint">Scan je eerste klantenkaart, dan staat die hier klaar voor de kassa.</p>
+          <button type="button" id="empty-add-btn" class="btn-submit">Eerste pasje toevoegen</button>
+          <button type="button" id="empty-import-btn" class="btn-secondary">Ik heb een reservekopie</button>
         </div>
       </div>
 
+      <p id="list-status" class="visually-hidden" role="status"></p>
     </main>
 
     <!-- Formulier scherm (inline pagina, geen modal) -->
