@@ -100,4 +100,12 @@ Gemeten van openen tot streepjescode in beeld (Chrome, 375 px, lokaal): van 4,6 
 
 ---
 
+## Versie 1.3.0 - Dinsdag 29 december 2026
+
+### Reservekopie
+
+De pasjes staan alleen in de browseropslag van één apparaat. Via Instellingen gaat er nu een kopie naar een JSON-bestand, met het deelmenu waar dat kan en anders als download. Terugzetten vult alleen aan: bestaande pasjes blijven zoals ze zijn, en hetzelfde nummer komt er niet dubbel in.
+
+---
+
 *Wordt vervolgd...*

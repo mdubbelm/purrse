@@ -269,6 +269,22 @@
         </div>
 
         <div class="settings-section">
+          <h3>Reservekopie</h3>
+          <p class="settings-description">
+            Je pasjes staan alleen op dit apparaat. Bewaar een kopie op een plek die je vertrouwt:
+            iedereen met het bestand kan je kaartnummers lezen.
+          </p>
+          <button type="button" id="export-btn" class="btn-secondary">
+            Reservekopie maken
+          </button>
+          <button type="button" id="import-btn" class="btn-secondary">
+            Reservekopie terugzetten
+          </button>
+          <input type="file" id="import-file" class="hidden" accept=".json,application/json" aria-label="Kies een reservekopie">
+          <p id="backup-status" class="settings-status" role="status"></p>
+        </div>
+
+        <div class="settings-section">
           <h3>Over Purrse</h3>
           <p class="settings-description">
             Purrse is een digitale portemonnee voor al je loyaltypasjes.

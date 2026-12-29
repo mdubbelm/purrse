@@ -48,27 +48,42 @@ function generateId() {
  * Voeg een nieuw pasje toe
  */
 export async function addCard(cardData) {
-  const database = await openDB();
+  const [card] = await addCards([cardData]);
+  return card;
+}
 
-  const card = {
+/**
+ * Maak een volledig pasje van ingevoerde of teruggezette gegevens
+ */
+function createCard(cardData) {
+  return {
     id: generateId(),
     name: cardData.name,
     barcode: cardData.barcode,
     barcodeType: cardData.barcodeType || 'CODE128', // Staat bij oude pasjes altijd op CODE128, dus niet betrouwbaar
     scanFormat: cardData.scanFormat || null, // Soort die de camera herkende
     color: cardData.color || '#CC7700',
-    favorite: false,
-    createdAt: new Date().toISOString(),
-    lastUsed: new Date().toISOString()
+    favorite: cardData.favorite || false,
+    createdAt: cardData.createdAt || new Date().toISOString(),
+    lastUsed: cardData.lastUsed || new Date().toISOString()
   };
+}
+
+/**
+ * Voeg meerdere pasjes toe: allemaal of geen enkele
+ */
+export async function addCards(cardsData) {
+  const database = await openDB();
+  const cards = cardsData.map(createCard);
 
   return new Promise((resolve, reject) => {
     const transaction = database.transaction([STORE_NAME], 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    const request = store.add(card);
+    cards.forEach(card => store.add(card));
 
-    request.onsuccess = () => resolve(card);
-    request.onerror = () => reject(request.error);
+    transaction.oncomplete = () => resolve(cards);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
   });
 }
 

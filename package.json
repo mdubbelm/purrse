@@ -1,6 +1,6 @@
 {
   "name": "purrse",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Een digitale portemonnee voor loyaltypasjes. Geen plastic meer, alle pasjes scanbaar in één app.",
   "type": "module",
   "scripts": {
