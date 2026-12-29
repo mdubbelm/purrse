@@ -4,7 +4,7 @@ Een digitale portemonnee voor loyaltypasjes. Geen plastic meer, alle pasjes scan
 
 ## Features
 
-- Pasjes scannen met je camera
+- Pasjes met een streepjescode of QR-code scannen met je camera
 - Handmatig pasjes toevoegen
 - Naam, nummer en kleur van een pasje aanpassen
 - Favorieten bovenaan pinnen

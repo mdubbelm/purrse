@@ -24,7 +24,7 @@ test('weigert bestanden die geen reservekopie zijn', () => {
 });
 
 test('gevaarlijke of onbekende waarden worden vervangen', () => {
-  const [result] = parseBackup(file([{ ...card, color: 'red"><img src=x>', scanFormat: 'QR', favorite: 'ja' }])).cards;
+  const [result] = parseBackup(file([{ ...card, color: 'red"><img src=x>', scanFormat: 'AZTEC', favorite: 'ja' }])).cards;
   assert.equal(result.color, '#CC7700');
   assert.equal(result.scanFormat, null);
   assert.equal(result.favorite, false);
@@ -39,4 +39,9 @@ test('pasjes zonder naam of nummer tellen als ongeldig', () => {
 test('bestaande en dubbele pasjes worden overgeslagen, ook met spaties in het nummer', () => {
   const other = { ...card, name: 'HEMA', barcode: '1234' };
   assert.deepEqual(newCards([card, other, other], [{ barcode: '8712561 000000' }]), [other]);
+});
+
+test('een QR-code komt ongewijzigd terug, ook met regeleinden', () => {
+  const qr = { ...card, scanFormat: 'QR', barcode: 'LID\n4471 ' };
+  assert.deepEqual(parseBackup(createBackup([qr])).cards, [qr]);
 });

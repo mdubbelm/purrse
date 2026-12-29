@@ -2,7 +2,7 @@
  * Purrse - Reservekopie van de pasjes als JSON-bestand
  */
 
-import { SCANFORMATEN } from './barcode.js';
+import { QR, SCANFORMATEN } from './barcode.js';
 
 const BACKUP_VERSION = 1;
 const DEFAULT_COLOR = '#CC7700';
@@ -61,14 +61,15 @@ export function newCards(imported, existing) {
 
 function cleanCard(card) {
   const name = cleanText(card?.name, 200);
-  const barcode = cleanText(card?.barcode, 500);
-  if (!name || !barcode) return null;
+  const scanFormat = Object.values(SCANFORMATEN).includes(card?.scanFormat) ? card.scanFormat : null;
+  const code = cleanText(card?.barcode, 3000);
+  if (!name || !code) return null;
 
   return {
     name,
-    barcode,
+    barcode: scanFormat === QR ? card.barcode : code, // In een QR-code tellen spaties en regeleinden mee
     color: /^#[0-9a-f]{6}$/i.test(card.color) ? card.color : DEFAULT_COLOR,
-    scanFormat: Object.values(SCANFORMATEN).includes(card.scanFormat) ? card.scanFormat : null,
+    scanFormat,
     favorite: card.favorite === true,
     createdAt: cleanDate(card.createdAt),
     lastUsed: cleanDate(card.lastUsed)

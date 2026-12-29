@@ -3,9 +3,10 @@
  */
 
 // Naam van de scanner (html5-qrcode) -> naam van de tekenaar (JsBarcode).
-// Alleen soorten die we ook kunnen tekenen: QR staat er bewust niet in, want
-// een QR-code als streepjescode laten zien werkt niet aan de kassa.
+// Alleen soorten die we ook kunnen tekenen. QR tekenen we zelf, zie qr.js.
+export const QR = 'QR';
 export const SCANFORMATEN = {
+  QR_CODE: QR,
   EAN_13: 'EAN13',
   EAN_8: 'EAN8',
   UPC_A: 'UPC',
