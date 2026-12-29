@@ -1006,7 +1006,8 @@ body {
 }
 
 .color-options input[type="radio"]:checked + .color-swatch {
-  border-color: var(--color-text);
+  border-color: var(--color-background);
+  outline: 3px solid var(--color-text); /* Ook zichtbaar rond een donkere kleur */
   transform: scale(1.1);
 }
 
