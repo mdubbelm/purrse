@@ -145,7 +145,7 @@
             <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
             <line x1="7" y1="12" x2="17" y2="12"></line>
           </svg>
-          Scan barcode met camera
+          Scan code met camera
         </button>
 
         <div class="form-divider">
@@ -166,16 +166,24 @@
           </div>
 
           <div class="form-group">
-            <label for="card-barcode">Barcode nummer</label>
+            <label for="card-barcode">Nummer of code</label>
             <input
               type="text"
               id="card-barcode"
               name="barcode"
-              placeholder="Nummer onder de streepjes"
+              placeholder="Nummer onder de code"
               required
               autocomplete="off"
               inputmode="numeric"
             >
+          </div>
+
+          <div class="form-group">
+            <span class="group-label" id="type-label">Soort code</span>
+            <div class="type-options" role="radiogroup" aria-labelledby="type-label">
+              <label class="type-option"><input type="radio" name="codeType" id="type-barcode" value="barcode" checked> Streepjescode</label>
+              <label class="type-option"><input type="radio" name="codeType" id="type-qr" value="qr"> QR-code</label>
+            </div>
           </div>
 
           <div class="form-group">
@@ -216,13 +224,13 @@
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
         </button>
-        <h2>Scan barcode</h2>
+        <h2>Scan code</h2>
         <div class="header-spacer"></div>
       </header>
 
       <div class="scanner-content">
         <div id="scanner-viewport"></div>
-        <p class="scanner-hint">Richt de camera op de streepjescode.<br>QR-codes werken nog niet.</p>
+        <p class="scanner-hint">Richt de camera op de streepjescode of QR-code</p>
       </div>
     </section>
 
@@ -240,10 +248,10 @@
 
       <div class="barcode-content">
         <div class="barcode-wrapper">
-          <svg id="barcode-svg"></svg>
+          <svg id="barcode-svg" role="img"></svg>
         </div>
         <div class="barcode-number" id="barcode-number"></div>
-        <p id="barcode-error" class="barcode-error hidden" role="alert">Deze code past niet in een streepjescode. Laat het nummer intypen aan de kassa.</p>
+        <p id="barcode-error" class="barcode-error hidden" role="alert">Deze code kan niet worden getoond. Laat het nummer intypen aan de kassa.</p>
       </div>
 
       <footer class="barcode-footer">

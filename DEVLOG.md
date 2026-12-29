@@ -134,4 +134,12 @@ Het potlood onder de streepjescode opent het formulier met de gegevens van het p
 
 ---
 
+## Versie 1.6.0 - Dinsdag 29 december 2026
+
+### QR-codes
+
+De scanner herkent nu ook QR-codes en het pasje toont dan een QR-code, net als op de echte kaart. Wie de code intypt, kiest zelf de soort. De inhoud wordt precies bewaard, ook met spaties of regeleinden. Ook deze pasjes gaan mee in de reservekopie.
+
+---
+
 *Wordt vervolgd...*

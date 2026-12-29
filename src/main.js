@@ -5,7 +5,8 @@
 import './styles/main.css';
 import JsBarcode from 'jsbarcode';
 import { addCard, addCards, getAllCards, getCard, updateCard, toggleFavorite, deleteCard } from './services/db.js';
-import { SCANFORMATEN, tekenPogingen } from './services/barcode.js';
+import { QR, SCANFORMATEN, tekenPogingen } from './services/barcode.js';
+import { createQr } from './services/qr.js';
 import { createBackup, backupFileName, parseBackup, newCards } from './services/backup.js';
 import { hexToRgb, needsLightText } from './services/color.js';
 import { detectStore } from './data/stores.js';
@@ -59,6 +60,8 @@ const colorCustomSwatch = document.querySelector('.color-swatch-custom');
 // Form input elementen
 const cardNameInput = document.getElementById('card-name');
 const cardBarcodeInput = document.getElementById('card-barcode');
+const typeBarcodeRadio = document.getElementById('type-barcode');
+const typeQrRadio = document.getElementById('type-qr');
 
 // Settings scherm elementen
 const settingsBtn = document.getElementById('settings-btn');
@@ -82,7 +85,10 @@ const dismissUpdateBtn = document.getElementById('dismiss-update-btn');
 // Scanner instance
 let html5QrCode = null;
 let scanSession = 0; // Verandert bij openen en sluiten, zodat een late camerastart zichzelf stopt
-let lastScan = null; // { barcode, scanFormat } van de laatste geslaagde scan
+
+// Herkomst van de code in het formulier (scan of bestaand pasje). Het invoerveld
+// laat regeleinden weg, dus de echte code onthouden we hier apart.
+let codeSource = null; // { barcode, scanFormat, shown }
 
 // Houdt het scherm aan zolang de streepjescode in beeld is
 let wakeLock = null;
@@ -163,6 +169,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Store detectie bij barcode invoer
   cardBarcodeInput.addEventListener('input', handleBarcodeInput);
+  typeBarcodeRadio.addEventListener('change', updateCodeKeyboard);
+  typeQrRadio.addEventListener('change', updateCodeKeyboard);
 
   // Het systeem laat de wake lock los zodra de app naar de achtergrond gaat
   document.addEventListener('visibilitychange', () => {
@@ -274,7 +282,8 @@ function openForm() {
 function closeForm() {
   addFormScreen.classList.add('hidden');
   addCardForm.reset();
-  lastScan = null;
+  updateCodeKeyboard();
+  codeSource = null;
   // Reset custom color swatch
   colorCustomSwatch.style.setProperty('--custom-color', '');
 
@@ -295,7 +304,7 @@ async function handleEditCard() {
   closeBarcode();
   editingCard = card;
   cardNameInput.value = card.name;
-  cardBarcodeInput.value = card.barcode;
+  fillCode(card.barcode, card.scanFormat);
   selectColor(card.color);
   openForm();
 }
@@ -329,9 +338,13 @@ async function handleSubmit(e) {
     color: selectedColor
   };
 
-  // Alleen de gescande soort bewaren als het nummer daarna niet is aangepast
-  if (lastScan?.barcode === cardData.barcode) {
-    cardData.scanFormat = lastScan.scanFormat;
+  const isQr = formData.get('codeType') === 'qr';
+  cardData.scanFormat = isQr ? QR : null;
+
+  // Niets aan de code veranderd: de oorspronkelijke code en soort behouden
+  if (codeSource?.shown === cardData.barcode && isQr === (codeSource.scanFormat === QR)) {
+    cardData.barcode = codeSource.barcode;
+    cardData.scanFormat = codeSource.scanFormat;
   }
 
   if (!cardData.name || !cardData.barcode) {
@@ -341,9 +354,7 @@ async function handleSubmit(e) {
 
   try {
     if (editingCard) {
-      // Een ander nummer zonder scan: de oude soort streepjescode geldt niet meer
-      const scanFormat = cardData.barcode === editingCard.barcode ? editingCard.scanFormat : null;
-      editingCard = await updateCard({ ...editingCard, scanFormat, ...cardData });
+      editingCard = await updateCard({ ...editingCard, ...cardData });
     } else {
       await addCard(cardData);
     }
@@ -475,7 +486,10 @@ function showBarcode(card) {
   barcodeCardName.textContent = card.name;
   barcodeNumber.textContent = card.barcode;
 
-  const drawn = drawBarcode(card);
+  const isQr = card.scanFormat === QR;
+  barcodeScreen.classList.toggle('shows-qr', isQr);
+  barcodeSvg.setAttribute('aria-label', isQr ? 'QR-code' : 'Streepjescode');
+  const drawn = isQr ? drawQr(card) : drawBarcode(card);
   barcodeSvg.parentElement.classList.toggle('hidden', !drawn);
   barcodeError.classList.toggle('hidden', drawn);
 
@@ -492,6 +506,24 @@ function showBarcode(card) {
 
   // Update lastUsed
   updateLastUsed(card.id);
+}
+
+/**
+ * Teken de QR-code
+ *
+ * @returns {boolean} Of er een QR-code staat
+ */
+function drawQr(card) {
+  try {
+    const { size, path } = createQr(card.barcode);
+    ['width', 'height', 'style', 'x', 'y'].forEach(name => barcodeSvg.removeAttribute(name)); // Van een vorige streepjescode
+    barcodeSvg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    barcodeSvg.innerHTML = `<path d="${path}" fill="#000000" shape-rendering="crispEdges"/>`;
+    return true;
+  } catch (error) {
+    console.warn('Purrse: past niet in een QR-code:', error);
+    return false;
+  }
 }
 
 /**
@@ -595,7 +627,11 @@ async function openScanner() {
       { facingMode: 'environment' }, // Gebruik achter-camera
       {
         fps: 10,
-        qrbox: { width: 250, height: 150 }
+        // Hoog genoeg voor een QR-code, breed genoeg voor een lange streepjescode
+        qrbox: (width, height) => ({
+          width: Math.max(50, Math.floor(Math.min(width * 0.85, 340))),
+          height: Math.max(50, Math.floor(Math.min(height * 0.8, 250)))
+        })
       },
       (decodedText, result) => {
         if (!isClosed()) onScanSuccess(decodedText, result);
@@ -646,17 +682,32 @@ function onScanSuccess(decodedText, result) {
   // Stop scanner en sluit scherm
   closeScanner();
 
-  lastScan = {
-    barcode: decodedText.trim(),
-    scanFormat: SCANFORMATEN[result?.result?.format?.formatName]
-  };
+  const scanFormat = SCANFORMATEN[result?.result?.format?.formatName] ?? null;
+  const code = scanFormat === QR ? decodedText : decodedText.trim();
 
-  // Vul barcode in het formulier in en herken de winkel
-  cardBarcodeInput.value = decodedText;
-  recognizeStore(decodedText.trim());
+  // Vul de code in het formulier in en herken de winkel
+  fillCode(code, scanFormat);
+  recognizeStore(code);
 
   // Focus op naam veld
   cardNameInput.focus();
+}
+
+/**
+ * Zet een code met de juiste soort in het formulier
+ */
+function fillCode(barcode, scanFormat) {
+  cardBarcodeInput.value = barcode;
+  (scanFormat === QR ? typeQrRadio : typeBarcodeRadio).checked = true;
+  updateCodeKeyboard();
+  codeSource = { barcode, scanFormat, shown: cardBarcodeInput.value.trim() };
+}
+
+/**
+ * Cijfertoetsen voor een streepjescode, alle toetsen voor een QR-code
+ */
+function updateCodeKeyboard() {
+  cardBarcodeInput.inputMode = typeQrRadio.checked ? 'text' : 'numeric';
 }
 
 /**
