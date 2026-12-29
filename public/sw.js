@@ -1,92 +1,55 @@
 /**
  * Purrse - Service Worker
- * Zorgt voor offline werking
+ * Zorgt dat de hele app offline werkt, ook in een winkel zonder bereik.
+ *
+ * De twee plekken hieronder worden bij `npm run build` ingevuld (vite.config.js).
  */
 
-const CACHE_NAME = 'purrse-v3';
+const CACHE_NAME = 'purrse-__PURRSE_BUILD__';
+const BUILD_ASSETS = [/* __PURRSE_ASSETS__ */];
 const ASSETS_TO_CACHE = [
   './',
-  './index.html',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  ...BUILD_ASSETS
 ];
 
-// Installatie - cache assets
 self.addEventListener('install', (event) => {
-  console.log('Purrse: Service Worker installing...');
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('Purrse: Caching assets...');
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
-  );
-  // NIET direct skipWaiting() aanroepen - wacht op gebruiker actie
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // 'reload' slaat de gewone browsercache over, anders kan er een oude index.html tussen komen
+    await cache.addAll(ASSETS_TO_CACHE.map(url => new Request(url, { cache: 'reload' })));
+
+    // Versie 1.1.0 (purrse-v3) kan nieuwe HTML bewaren zonder de bijbehorende scripts.
+    // Daarom die versie meteen vervangen; latere updates wachten op de gebruiker.
+    if (await caches.has('purrse-v3')) await self.skipWaiting();
+  })());
 });
 
-// Message handler - voor controlled updates
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'SKIP_WAITING') {
-    console.log('Purrse: SKIP_WAITING ontvangen, activating...');
-    self.skipWaiting();
-  }
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
-// Activatie - ruim oude caches op
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    })
-  );
-  // Neem controle over alle clients
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    // Alleen eigen caches: andere apps op hetzelfde domein delen deze lijst
+    await Promise.all(names
+      .filter(name => name.startsWith('purrse-') && name !== CACHE_NAME)
+      .map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
-// Fetch - serveer uit cache, fallback naar netwerk
 self.addEventListener('fetch', (event) => {
-  // Skip non-GET requests
-  if (event.request.method !== 'GET') return;
+  const { request } = event;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  // Skip chrome-extension en andere non-http requests
-  if (!event.request.url.startsWith('http')) return;
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      // Return cache als beschikbaar
-      if (cachedResponse) {
-        // Update cache in achtergrond (stale-while-revalidate)
-        event.waitUntil(
-          fetch(event.request).then((networkResponse) => {
-            if (networkResponse.ok) {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, networkResponse);
-              });
-            }
-          }).catch(() => {})
-        );
-        return cachedResponse;
-      }
-
-      // Geen cache, haal van netwerk
-      return fetch(event.request).then((networkResponse) => {
-        // Cache succesvolle responses
-        if (networkResponse.ok) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
-        }
-        return networkResponse;
-      }).catch(() => {
-        // Offline en niet in cache
-        console.log('Purrse: Offline, niet in cache:', event.request.url);
-      });
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request.mode === 'navigate' ? './' : request);
+    return cached || fetch(request);
+  })());
 });

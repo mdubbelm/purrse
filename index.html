@@ -12,17 +12,12 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 
-  <!-- Creatief lettertype voor de titel -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
-
   <link rel="stylesheet" href="/src/styles/main.css">
 </head>
 <body>
   <div id="app">
-    <!-- Splash screen met poezenanimatie -->
-    <div id="splash" class="splash">
+    <!-- Kattenintro: alleen zolang er nog geen pasjes zijn, of via Instellingen -->
+    <div id="splash" class="splash hidden">
       <div class="splash-cat">
         <div class="purr-container">
           <span class="purr-text purr-1">purrr</span>
@@ -65,7 +60,7 @@
           </g>
         </svg>
       </div>
-      <h1 class="splash-title">Purrse</h1>
+      <p class="splash-title">Purrse</p>
       <div class="splash-subtitle-container">
         <svg class="paw-print" viewBox="0 0 100 100" aria-hidden="true">
           <!-- Grote pad -->
@@ -77,10 +72,11 @@
         </svg>
         <p class="splash-subtitle">Je pasjes, altijd bij de poot</p>
       </div>
+      <button type="button" id="skip-splash-btn" class="splash-skip">Overslaan</button>
     </div>
 
-    <!-- Hoofdapp (verborgen tijdens splash) -->
-    <main id="main" class="main hidden">
+    <!-- Hoofdapp: staat er meteen, zodat een pasje direct te tonen is -->
+    <main id="main" class="main">
       <header class="header">
         <button id="settings-btn" class="btn-settings" aria-label="Instellingen">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -101,7 +97,7 @@
 
       <div id="cards-container" class="cards-container">
         <!-- Pasjes komen hier -->
-        <div id="empty-state" class="empty-state">
+        <div id="empty-state" class="empty-state hidden">
           <p>Nog geen pasjes</p>
           <p class="empty-hint">Tik op + om je eerste pasje toe te voegen</p>
         </div>
@@ -165,24 +161,24 @@
           </div>
 
           <div class="form-group">
-            <label for="card-color">Kleur</label>
-            <div class="color-options">
-              <input type="radio" name="color" id="color-orange" value="#CC7700" checked>
+            <span class="group-label" id="color-label">Kleur</span>
+            <div class="color-options" role="radiogroup" aria-labelledby="color-label">
+              <input type="radio" name="color" id="color-orange" aria-label="Oranje" value="#CC7700" checked>
               <label for="color-orange" class="color-swatch" style="background: #CC7700"></label>
 
-              <input type="radio" name="color" id="color-blue" value="#3B82F6">
+              <input type="radio" name="color" id="color-blue" aria-label="Blauw" value="#3B82F6">
               <label for="color-blue" class="color-swatch" style="background: #3B82F6"></label>
 
-              <input type="radio" name="color" id="color-green" value="#22C55E">
+              <input type="radio" name="color" id="color-green" aria-label="Groen" value="#22C55E">
               <label for="color-green" class="color-swatch" style="background: #22C55E"></label>
 
-              <input type="radio" name="color" id="color-red" value="#EF4444">
+              <input type="radio" name="color" id="color-red" aria-label="Rood" value="#EF4444">
               <label for="color-red" class="color-swatch" style="background: #EF4444"></label>
 
-              <input type="radio" name="color" id="color-purple" value="#8B5CF6">
+              <input type="radio" name="color" id="color-purple" aria-label="Paars" value="#8B5CF6">
               <label for="color-purple" class="color-swatch" style="background: #8B5CF6"></label>
 
-              <input type="radio" name="color" id="color-custom" value="custom">
+              <input type="radio" name="color" id="color-custom" aria-label="Eigen kleur" value="custom">
               <label for="color-custom" class="color-swatch color-swatch-custom">
                 <input type="color" id="color-picker" value="#FF6B6B" aria-label="Kies een kleur">
               </label>
@@ -208,7 +204,7 @@
 
       <div class="scanner-content">
         <div id="scanner-viewport"></div>
-        <p class="scanner-hint">Richt de camera op de barcode</p>
+        <p class="scanner-hint">Richt de camera op de streepjescode.<br>QR-codes werken nog niet.</p>
       </div>
     </section>
 
@@ -229,6 +225,7 @@
           <svg id="barcode-svg"></svg>
         </div>
         <div class="barcode-number" id="barcode-number"></div>
+        <p id="barcode-error" class="barcode-error hidden" role="alert">Deze code past niet in een streepjescode. Laat het nummer intypen aan de kassa.</p>
       </div>
 
       <footer class="barcode-footer">
@@ -268,7 +265,7 @@
           <button id="check-update-btn" class="btn-secondary">
             Check voor updates
           </button>
-          <p id="update-status" class="settings-status"></p>
+          <p id="update-status" class="settings-status" role="status"></p>
         </div>
 
         <div class="settings-section">
@@ -280,6 +277,9 @@
           <p class="settings-description settings-credits">
             Gemaakt met 🐱 door Monique
           </p>
+          <button id="play-intro-btn" class="btn-secondary">
+            Kattenintro afspelen
+          </button>
         </div>
       </div>
     </section>

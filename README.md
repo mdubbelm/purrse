@@ -7,8 +7,9 @@ Een digitale portemonnee voor loyaltypasjes. Geen plastic meer, alle pasjes scan
 - Pasjes scannen met je camera
 - Handmatig pasjes toevoegen
 - Favorieten bovenaan pinnen
-- Werkt volledig offline
-- Poezenthema met opstartanimatie
+- Je pasjes staan meteen in beeld bij het openen, klaar voor de kassa
+- Werkt volledig offline na de eerste keer openen
+- Poezenthema, met een kattenintro bij de eerste start (en via Instellingen)
 
 ## Installatie
 

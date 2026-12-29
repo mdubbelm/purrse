@@ -80,4 +80,24 @@ De splash screen met de kat is nu al leuk om te zien. Het voelt al als een echte
 
 ---
 
+## Versie 1.2.0 - Dinsdag 29 december 2026
+
+### Een klantenkaart moet er meteen zijn
+
+Aan de kassa stond het kattenintro in de weg: een vaste timer van 4 seconden hield ook het laden van de pasjes tegen. De lijst staat er nu direct. Het intro speelt alleen nog zolang er geen pasjes zijn, duurt ruim 2 seconden, is over te slaan en staat ook onder Instellingen.
+
+Gemeten van openen tot streepjescode in beeld (Chrome, 375 px, lokaal): van 4,6 seconden naar minder dan 0,1 seconde.
+
+### Ook aangepast
+
+- Offline werkt nu betrouwbaar: alle bestanden staan na de eerste keer openen in de cache.
+- De scanner bewaart de soort streepjescode, zodat het pasje dezelfde soort laat zien als het plastic origineel.
+- Een bekende winkel wordt nu ook na een scan herkend, niet alleen na typen.
+- De streepjescode is breder en het scherm blijft aan zolang die in beeld is.
+- De scannercode laadt pas als er gescand wordt.
+- Fredoka staat in de app zelf, zonder verzoeken aan Google.
+- Eerste tests, voor de keuze van de streepjescode-soort.
+
+---
+
 *Wordt vervolgd...*

@@ -1,8 +1,15 @@
 /* Purrse - Main Styles */
 
+@font-face {
+  font-family: 'Fredoka';
+  src: url('../assets/fonts/fredoka-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 :root {
-  /* Poezenthema kleuren - WCAG AA toegankelijk */
-  --color-primary: #CC7700;      /* Donkerder oranje voor tekst/knoppen (5.8:1 contrast) */
+  /* Poezenthema kleuren */
+  --color-primary: #CC7700;      /* Donkerder oranje voor tekst/knoppen (3.4:1 op wit, haalt AA alleen bij grote tekst) */
   --color-primary-light: #FFB347; /* Licht oranje voor decoratie zonder tekst */
   --color-secondary: #FF8C94;    /* Roze accent */
   --color-background: #FFF9F0;   /* Warm wit */
@@ -80,13 +87,25 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 100;
-  transition: opacity 0.5s ease, visibility 0.5s ease;
+  transition: opacity 0.25s ease;
 }
 
-.splash.hidden {
+.splash.leaving {
   opacity: 0;
-  visibility: hidden;
-  display: flex !important; /* Override generic .hidden */
+  pointer-events: none;
+}
+
+.splash-skip {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--spacing-xl));
+  min-height: 44px;
+  padding: 0 var(--spacing-lg);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .splash-cat {
@@ -118,7 +137,7 @@ body {
   position: relative;
   margin-top: var(--spacing-md);
   animation: stamp 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  animation-delay: 0.8s;
+  animation-delay: 0.4s;
   opacity: 0;
   transform: scale(2.5) rotate(-5deg);
 }
@@ -133,7 +152,7 @@ body {
   z-index: 0;
   opacity: 0;
   animation: paw-appear 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  animation-delay: 0.8s;
+  animation-delay: 0.4s;
 }
 
 .splash-subtitle {
@@ -186,12 +205,12 @@ body {
 
 /* Kat knipoog animatie */
 .cat-eyes {
-  animation: blink 3s ease-in-out infinite;
+  animation: blink 2s ease-in-out infinite;
 }
 
 .cat-eyes-closed {
   opacity: 0;
-  animation: blink-closed 3s ease-in-out infinite;
+  animation: blink-closed 2s ease-in-out infinite;
 }
 
 @keyframes blink {
@@ -241,16 +260,16 @@ body {
 .purr-1 {
   left: 50%;
   top: 50%;
-  animation: purr-left 4s ease-in-out infinite;
+  animation: purr-left 1.4s ease-in-out both;
   animation-delay: 0s;
 }
 
 @keyframes purr-left {
-  0%, 50% {
+  0%, 10% {
     opacity: 0;
     transform: translate(-50%, 0) scale(0.8);
   }
-  60% {
+  30% {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
   }
@@ -268,16 +287,16 @@ body {
 .purr-2 {
   left: 50%;
   top: 50%;
-  animation: purr-up 4s ease-in-out infinite;
-  animation-delay: 0.5s;
+  animation: purr-up 1.4s ease-in-out both;
+  animation-delay: 0.3s;
 }
 
 @keyframes purr-up {
-  0%, 50% {
+  0%, 10% {
     opacity: 0;
     transform: translate(-50%, 0) scale(0.8);
   }
-  60% {
+  30% {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
   }
@@ -295,16 +314,16 @@ body {
 .purr-3 {
   left: 50%;
   top: 50%;
-  animation: purr-right 4s ease-in-out infinite;
-  animation-delay: 1s;
+  animation: purr-right 1.4s ease-in-out both;
+  animation-delay: 0.6s;
 }
 
 @keyframes purr-right {
-  0%, 50% {
+  0%, 10% {
     opacity: 0;
     transform: translate(-50%, 0) scale(0.8);
   }
-  60% {
+  30% {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
   }
@@ -400,13 +419,11 @@ body {
 .card-item {
   background: var(--color-surface);
   border-radius: var(--radius-md);
-  padding: var(--spacing-md);
+  padding-right: var(--spacing-md);
   margin-bottom: var(--spacing-md);
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
-  cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -415,11 +432,29 @@ body {
   box-shadow: 0 4px 12px rgba(0,0,0,0.12);
 }
 
+/* Hele rij behalve de ster opent het pasje */
+.card-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .card-item.favorite {
   border-left: 4px solid var(--color-primary);
 }
 
 .card-logo {
+  flex-shrink: 0;
   width: 48px;
   height: 48px;
   border-radius: var(--radius-sm);
@@ -432,6 +467,13 @@ body {
 
 .card-info {
   flex: 1;
+  min-width: 0;
+}
+
+.card-name,
+.card-barcode-preview {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .card-name {
@@ -536,20 +578,24 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--spacing-xl);
+  padding: var(--spacing-md);
 }
 
+/* Zo breed mogelijk: bredere streepjes leest een kassascanner makkelijker */
 .barcode-wrapper {
+  width: 100%;
+  max-width: 480px;
   background: white;
-  padding: var(--spacing-lg);
+  padding: var(--spacing-md);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
 
 .barcode-wrapper svg {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
+  max-height: 45vh;
 }
 
 .barcode-number {
@@ -558,6 +604,12 @@ body {
   letter-spacing: 0.1em;
   color: var(--color-text);
   margin-top: var(--spacing-lg);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.barcode-error {
+  margin-top: var(--spacing-md);
   text-align: center;
 }
 
@@ -756,7 +808,8 @@ body {
   margin-bottom: var(--spacing-lg);
 }
 
-.form-group label {
+.form-group label,
+.group-label {
   display: block;
   font-weight: 500;
   margin-bottom: var(--spacing-sm);
@@ -1020,6 +1073,16 @@ body {
   text-align: center;
   margin-top: var(--spacing-md);
   font-style: italic;
+}
+
+/* Minder beweging als de telefoon daarom vraagt */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Responsive */
