@@ -54,7 +54,8 @@ export async function addCard(cardData) {
     id: generateId(),
     name: cardData.name,
     barcode: cardData.barcode,
-    barcodeType: cardData.barcodeType || 'CODE128',
+    barcodeType: cardData.barcodeType || 'CODE128', // Staat bij oude pasjes altijd op CODE128, dus niet betrouwbaar
+    scanFormat: cardData.scanFormat || null, // Soort die de camera herkende
     color: cardData.color || '#CC7700',
     favorite: false,
     createdAt: new Date().toISOString(),

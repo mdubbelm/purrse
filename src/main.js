@@ -4,15 +4,18 @@
 
 import './styles/main.css';
 import JsBarcode from 'jsbarcode';
-import { Html5Qrcode } from 'html5-qrcode';
-import { addCard, getAllCards, toggleFavorite, deleteCard } from './services/db.js';
+import { addCard, getAllCards, getCard, updateCard, toggleFavorite, deleteCard } from './services/db.js';
+import { SCANFORMATEN, tekenPogingen } from './services/barcode.js';
 import { detectStore } from './data/stores.js';
+import { version as APP_VERSION } from '../package.json';
 
-// App versie (voor display in settings)
-const APP_VERSION = '1.1.0';
+// Hoe lang het kattenintro blijft staan (alleen zonder pasjes)
+const INTRO_MS = 2200;
 
 // DOM elementen
 const splash = document.getElementById('splash');
+const skipSplashBtn = document.getElementById('skip-splash-btn');
+const playIntroBtn = document.getElementById('play-intro-btn');
 const main = document.getElementById('main');
 const addBtn = document.getElementById('add-btn');
 const addFormScreen = document.getElementById('add-form-screen');
@@ -27,6 +30,7 @@ const backBtn = document.getElementById('back-btn');
 const barcodeSvg = document.getElementById('barcode-svg');
 const barcodeCardName = document.getElementById('barcode-card-name');
 const barcodeNumber = document.getElementById('barcode-number');
+const barcodeError = document.getElementById('barcode-error');
 const favoriteCardBtn = document.getElementById('favorite-card-btn');
 const deleteCardBtn = document.getElementById('delete-card-btn');
 
@@ -59,6 +63,13 @@ const dismissUpdateBtn = document.getElementById('dismiss-update-btn');
 
 // Scanner instance
 let html5QrCode = null;
+let scanSession = 0; // Verandert bij openen en sluiten, zodat een late camerastart zichzelf stopt
+let lastScan = null; // { barcode, scanFormat } van de laatste geslaagde scan
+
+// Houdt het scherm aan zolang de streepjescode in beeld is
+let wakeLock = null;
+
+let introTimer = null;
 
 // Service Worker update state
 let waitingServiceWorker = null;
@@ -70,12 +81,15 @@ let currentCardFavorite = false;
 
 // App starten
 document.addEventListener('DOMContentLoaded', () => {
-  // Splash screen verbergen na 4 seconden
-  setTimeout(() => {
-    splash.classList.add('hidden');
-    main.classList.remove('hidden');
-    loadCards();
-  }, 4000);
+  start();
+
+  // Kattenintro: tik ergens om over te slaan
+  splash.addEventListener('click', hideIntro);
+  skipSplashBtn.addEventListener('click', hideIntro);
+  playIntroBtn.addEventListener('click', () => {
+    closeSettings();
+    showIntro();
+  });
 
   // Event listeners
   addBtn.addEventListener('click', openForm);
@@ -105,7 +119,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Escape toets sluit schermen
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!scannerScreen.classList.contains('hidden')) {
+      if (!splash.classList.contains('hidden')) {
+        hideIntro();
+      } else if (!scannerScreen.classList.contains('hidden')) {
         closeScanner();
       } else if (!settingsScreen.classList.contains('hidden')) {
         closeSettings();
@@ -118,8 +134,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Store detectie bij barcode invoer
-  cardBarcodeInput.addEventListener('blur', handleBarcodeInput);
   cardBarcodeInput.addEventListener('input', handleBarcodeInput);
+
+  // Het systeem laat de wake lock los zodra de app naar de achtergrond gaat
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentCardId) keepScreenOn();
+  });
 
   // Settings scherm
   settingsBtn?.addEventListener('click', openSettings);
@@ -140,6 +160,48 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
+ * Toon meteen de pasjes. Alleen wie er nog geen heeft, krijgt het kattenintro:
+ * aan de kassa moet niets tussen de app en de streepjescode zitten.
+ */
+async function start() {
+  const cards = await loadCards();
+  if (!cards) return;
+
+  if (cards.length === 0) {
+    showIntro();
+  } else {
+    protectStorage();
+  }
+}
+
+/**
+ * Speel het kattenintro
+ */
+function showIntro() {
+  splash.classList.remove('hidden', 'leaving');
+  main.inert = true;
+  clearTimeout(introTimer);
+  introTimer = setTimeout(hideIntro, INTRO_MS);
+}
+
+/**
+ * Sluit het kattenintro
+ */
+function hideIntro() {
+  clearTimeout(introTimer);
+  main.inert = false;
+  splash.classList.add('leaving');
+  introTimer = setTimeout(() => splash.classList.add('hidden'), 250);
+}
+
+/**
+ * Vraag de browser om de pasjes niet op te ruimen bij weinig opslagruimte
+ */
+function protectStorage() {
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+/**
  * Open het formulier scherm
  */
 function openForm() {
@@ -156,6 +218,7 @@ function openForm() {
 function closeForm() {
   addFormScreen.classList.add('hidden');
   addCardForm.reset();
+  lastScan = null;
   // Reset custom color swatch
   colorCustomSwatch.style.setProperty('--custom-color', '');
 }
@@ -189,6 +252,11 @@ async function handleSubmit(e) {
     color: selectedColor
   };
 
+  // Alleen de gescande soort bewaren als het nummer daarna niet is aangepast
+  if (lastScan?.barcode === cardData.barcode) {
+    cardData.scanFormat = lastScan.scanFormat;
+  }
+
   if (!cardData.name || !cardData.barcode) {
     alert('Vul alle velden in');
     return;
@@ -198,6 +266,7 @@ async function handleSubmit(e) {
     await addCard(cardData);
     closeForm();
     loadCards();
+    protectStorage();
   } catch (error) {
     console.error('Fout bij opslaan:', error);
     alert('Er ging iets mis bij het opslaan');
@@ -206,6 +275,8 @@ async function handleSubmit(e) {
 
 /**
  * Laad en toon alle pasjes
+ *
+ * @returns {Promise<Array|null>} De pasjes, of null als laden mislukte
  */
 async function loadCards() {
   try {
@@ -216,7 +287,7 @@ async function loadCards() {
       // Verwijder bestaande kaarten (behalve empty state)
       const existingCards = cardsContainer.querySelectorAll('.card-item');
       existingCards.forEach(card => card.remove());
-      return;
+      return cards;
     }
 
     emptyState.classList.add('hidden');
@@ -230,8 +301,11 @@ async function loadCards() {
       const cardElement = createCardElement(card);
       cardsContainer.appendChild(cardElement);
     });
+    return cards;
   } catch (error) {
     console.error('Fout bij laden:', error);
+    alert('Je pasjes konden niet worden geladen. Sluit Purrse en open de app opnieuw.');
+    return null;
   }
 }
 
@@ -247,29 +321,25 @@ function createCardElement(card) {
   const initial = card.name.charAt(0).toUpperCase();
 
   div.innerHTML = `
-    <div class="card-logo" style="background-color: ${card.color}20; color: ${card.color}">
-      ${initial}
-    </div>
-    <div class="card-info">
-      <div class="card-name">${escapeHtml(card.name)}</div>
-      <div class="card-barcode-preview">${escapeHtml(card.barcode)}</div>
-    </div>
-    <button class="card-favorite" aria-label="${card.favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'}">
+    <button type="button" class="card-open">
+      <span class="card-logo" aria-hidden="true" style="background-color: ${card.color}20; color: ${card.color}">
+        ${escapeHtml(initial)}
+      </span>
+      <span class="card-info">
+        <span class="card-name">${escapeHtml(card.name)}</span>
+        <span class="card-barcode-preview">${escapeHtml(card.barcode)}</span>
+      </span>
+    </button>
+    <button type="button" class="card-favorite" aria-label="${card.favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'}">
       ${card.favorite ? '★' : '☆'}
     </button>
   `;
 
-  // Klik op kaart = toon barcode (later)
-  div.addEventListener('click', (e) => {
-    if (!e.target.classList.contains('card-favorite')) {
-      showBarcode(card);
-    }
-  });
+  div.querySelector('.card-open').addEventListener('click', () => showBarcode(card));
 
   // Favoriet toggle
   const favBtn = div.querySelector('.card-favorite');
-  favBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
+  favBtn.addEventListener('click', async () => {
     await toggleFavorite(card.id);
     loadCards();
   });
@@ -285,30 +355,9 @@ function showBarcode(card) {
   barcodeCardName.textContent = card.name;
   barcodeNumber.textContent = card.barcode;
 
-  // Genereer de barcode
-  try {
-    JsBarcode(barcodeSvg, card.barcode, {
-      format: detectBarcodeFormat(card.barcode),
-      width: 2,
-      height: 100,
-      displayValue: false,
-      background: 'transparent',
-      lineColor: '#000000',
-      margin: 10
-    });
-  } catch (error) {
-    // Fallback naar CODE128 als het format niet werkt
-    console.warn('Barcode format detectie gefaald, gebruik CODE128:', error);
-    JsBarcode(barcodeSvg, card.barcode, {
-      format: 'CODE128',
-      width: 2,
-      height: 100,
-      displayValue: false,
-      background: 'transparent',
-      lineColor: '#000000',
-      margin: 10
-    });
-  }
+  const drawn = drawBarcode(card);
+  barcodeSvg.parentElement.classList.toggle('hidden', !drawn);
+  barcodeError.classList.toggle('hidden', drawn);
 
   // Bewaar card gegevens
   currentCardId = card.id;
@@ -317,9 +366,58 @@ function showBarcode(card) {
 
   // Toon barcode scherm
   barcodeScreen.classList.remove('hidden');
+  main.inert = true;
+  backBtn.focus({ preventScroll: true });
+  keepScreenOn();
 
   // Update lastUsed
   updateLastUsed(card.id);
+}
+
+/**
+ * Teken de streepjescode, met een terugval als de eerste soort niet past
+ *
+ * @returns {boolean} Of er een streepjescode staat
+ */
+function drawBarcode(card) {
+  for (const { waarde, formaat } of tekenPogingen(card.barcode, card.scanFormat)) {
+    try {
+      JsBarcode(barcodeSvg, waarde, {
+        format: formaat,
+        width: 2,
+        height: 100,
+        displayValue: false,
+        background: 'transparent',
+        lineColor: '#000000',
+        margin: 10
+      });
+      return true;
+    } catch (error) {
+      console.warn(`Purrse: past niet als ${formaat}:`, error);
+    }
+  }
+  return false;
+}
+
+/**
+ * Houd het scherm aan terwijl de kassa scant (niet elke browser kan dit)
+ */
+async function keepScreenOn() {
+  if (wakeLock && !wakeLock.released) return;
+  try {
+    wakeLock = await navigator.wakeLock?.request('screen');
+    if (!currentCardId) releaseScreen(); // Intussen al gesloten
+  } catch {
+    wakeLock = null;
+  }
+}
+
+/**
+ * Laat het scherm weer gewoon uitgaan
+ */
+function releaseScreen() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
 }
 
 /**
@@ -327,6 +425,8 @@ function showBarcode(card) {
  */
 function closeBarcode() {
   barcodeScreen.classList.add('hidden');
+  main.inert = false;
+  releaseScreen();
   currentCardId = null;
   currentCardFavorite = false;
 }
@@ -350,6 +450,8 @@ async function openScanner() {
   }
 
   scannerScreen.classList.remove('hidden');
+  const session = ++scanSession;
+  const isClosed = () => session !== scanSession;
 
   try {
     // Vraag eerst expliciet camera permissie
@@ -359,18 +461,32 @@ async function openScanner() {
         stream.getTracks().forEach(track => track.stop());
       });
 
-    html5QrCode = new Html5Qrcode('scanner-viewport');
+    // Pas laden als er gescand wordt: voor het tonen van een pasje is dit niet nodig
+    const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+    if (isClosed()) return;
 
-    await html5QrCode.start(
+    const scanner = new Html5Qrcode('scanner-viewport', {
+      formatsToSupport: Object.keys(SCANFORMATEN).map(name => Html5QrcodeSupportedFormats[name]),
+      verbose: false
+    });
+    html5QrCode = scanner;
+
+    await scanner.start(
       { facingMode: 'environment' }, // Gebruik achter-camera
       {
         fps: 10,
         qrbox: { width: 250, height: 150 }
       },
-      onScanSuccess,
+      (decodedText, result) => {
+        if (!isClosed()) onScanSuccess(decodedText, result);
+      },
       onScanFailure
     );
+
+    // Gesloten terwijl de camera nog opstartte: alsnog uitzetten
+    if (isClosed()) await scanner.stop();
   } catch (err) {
+    if (isClosed()) return;
     console.error('Camera starten mislukt:', err);
 
     let message = 'Kon camera niet starten.';
@@ -391,29 +507,36 @@ async function openScanner() {
  * Sluit de scanner
  */
 async function closeScanner() {
-  if (html5QrCode) {
-    try {
-      await html5QrCode.stop();
-    } catch (err) {
-      console.warn('Scanner stoppen mislukt:', err);
-    }
-    html5QrCode = null;
-  }
+  scanSession++;
   scannerScreen.classList.add('hidden');
+
+  const scanner = html5QrCode;
+  html5QrCode = null;
+  try {
+    await scanner?.stop();
+  } catch (err) {
+    console.warn('Scanner stoppen mislukt:', err);
+  }
 }
 
 /**
  * Verwerk gescande barcode
  */
-function onScanSuccess(decodedText) {
+function onScanSuccess(decodedText, result) {
   // Stop scanner en sluit scherm
   closeScanner();
 
-  // Vul barcode in het formulier in
-  document.getElementById('card-barcode').value = decodedText;
+  lastScan = {
+    barcode: decodedText.trim(),
+    scanFormat: SCANFORMATEN[result?.result?.format?.formatName]
+  };
+
+  // Vul barcode in het formulier in en herken de winkel
+  cardBarcodeInput.value = decodedText;
+  recognizeStore(decodedText.trim());
 
   // Focus op naam veld
-  document.getElementById('card-name').focus();
+  cardNameInput.focus();
 }
 
 /**
@@ -471,36 +594,14 @@ async function handleDeleteCard() {
 }
 
 /**
- * Detecteer barcode format op basis van het nummer
- */
-function detectBarcodeFormat(barcode) {
-  const cleaned = barcode.replace(/\s/g, '');
-
-  // EAN-13: 13 cijfers
-  if (/^\d{13}$/.test(cleaned)) return 'EAN13';
-
-  // EAN-8: 8 cijfers
-  if (/^\d{8}$/.test(cleaned)) return 'EAN8';
-
-  // UPC-A: 12 cijfers
-  if (/^\d{12}$/.test(cleaned)) return 'UPC';
-
-  // Code 39: letters, cijfers en speciale tekens
-  if (/^[A-Z0-9\- .$/+%]+$/i.test(cleaned)) return 'CODE39';
-
-  // Fallback
-  return 'CODE128';
-}
-
-/**
  * Update lastUsed timestamp
  */
 async function updateLastUsed(id) {
   try {
-    const card = await import('./services/db.js').then(m => m.getCard(id));
+    const card = await getCard(id);
     if (card) {
       card.lastUsed = new Date().toISOString();
-      await import('./services/db.js').then(m => m.updateCard(card));
+      await updateCard(card);
     }
   } catch (error) {
     console.error('Kon lastUsed niet updaten:', error);
@@ -520,7 +621,13 @@ function escapeHtml(text) {
  * Handle barcode input - detecteer bekende winkel
  */
 function handleBarcodeInput(e) {
-  const barcode = e.target.value.trim();
+  recognizeStore(e.target.value.trim());
+}
+
+/**
+ * Vul naam en kleur in als het nummer bij een bekende winkel hoort
+ */
+function recognizeStore(barcode) {
   if (barcode.length < 5) return;
 
   const store = detectStore(barcode);

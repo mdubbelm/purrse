@@ -1,6 +1,6 @@
 {
   "name": "purrse",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Een digitale portemonnee voor loyaltypasjes. Geen plastic meer, alle pasjes scanbaar in één app.",
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src/",
-    "test": "echo \"Tests komen later\" && exit 0"
+    "test": "node --test tests/*.test.js"
   },
   "repository": {
     "type": "git",
